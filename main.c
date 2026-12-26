@@ -1,10 +1,7 @@
 #include <stdio.h>
-// Counts byte frequencies in a file.
-// Returns 0 on success, -1 if the file can't be opened.
 int count_frequencies(const char *filename, unsigned long freq[256]);
-
-// Prints the non-zero counts.
 void print_frequencies(const unsigned long freq[256]);
+
 int main(int argc, char * argv[])
 {
     if(argc!=2)
@@ -13,8 +10,10 @@ int main(int argc, char * argv[])
     return 1;
     }
     unsigned long freq[256]={0};
-    count_frequencies(argv[1],freq);
+    int check = count_frequencies(argv[1],freq);
+    if(check!=-1)
     print_frequencies(freq);
+    return 0;
 }
 int count_frequencies(const char *filename, unsigned long freq[256])
 {
@@ -23,7 +22,7 @@ int count_frequencies(const char *filename, unsigned long freq[256])
     if(!fp)
     {
         printf("Error can't open file");
-        return 1;
+        return -1;
     }
     while((c=fgetc(fp))!=EOF)
     {
