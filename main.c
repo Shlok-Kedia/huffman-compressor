@@ -1,48 +1,61 @@
 #include <stdio.h>
-int count_frequencies(const char *filename, unsigned long freq[256]);
-void print_frequencies(const unsigned long freq[256]);
+#include <string.h>
 
-int main(int argc, char * argv[])
+#include "freq.h"
+#include "huffman.h"
+
+static void print_usage(const char *prog)
 {
-    if(argc!=2)
-    {
-    printf("Error command line argument expects 2 input only");
-    return 1;
-    }
-    unsigned long freq[256]={0};
-    int check = count_frequencies(argv[1],freq);
-    if(check!=-1)
-    print_frequencies(freq);
-    return 0;
-}
-int count_frequencies(const char *filename, unsigned long freq[256])
-{
-    int c;
-    FILE * fp=fopen(filename,"rb");
-    if(!fp)
-    {
-        printf("Error can't open file");
-        return -1;
-    }
-    while((c=fgetc(fp))!=EOF)
-    {
-        freq[c]++;
-    }
-    fclose(fp);
-    
-    return 0;
+    fprintf(stderr,
+            "Usage:\n"
+            "  %s -c <input> <output>   compress a file\n"
+            "  %s -d <input> <output>   decompress a file\n"
+            "  %s -f <input>            show byte frequencies\n",
+            prog, prog, prog);
 }
 
-void print_frequencies(const unsigned long freq[256])
+int main(int argc, char *argv[])
 {
-    for(int t=0;t<256;t++)
-    {
-        if(freq[t]!=0)
-        {
-            if (t >= 32 && t <= 126)
-                printf("'%c' (%d): %lu\n", t, t, freq[t]);
-            else
-                printf("byte %d: %lu\n", t, freq[t]);
+    if (argc == 3 && strcmp(argv[1], "-f") == 0) {
+        unsigned long long freq[256];
+        if (count_frequencies(argv[2], freq) != 0) {
+            fprintf(stderr, "Error: can't open file '%s'\n", argv[2]);
+            return 1;
         }
+        print_frequencies(freq);
+        return 0;
     }
+
+    if (argc != 4 || (strcmp(argv[1], "-c") != 0 && strcmp(argv[1], "-d") != 0)) {
+        print_usage(argv[0]);
+        return 1;
+    }
+
+    const char *input = argv[2];
+    const char *output = argv[3];
+    if (strcmp(input, output) == 0) {
+        fprintf(stderr, "Error: input and output must be different files\n");
+        return 1;
+    }
+
+    HuffStats stats;
+    int compressing = strcmp(argv[1], "-c") == 0;
+    HuffResult r = compressing ? compress_file(input, output, &stats)
+                               : decompress_file(input, output, &stats);
+
+    if (r != HUFF_OK) {
+        fprintf(stderr, "Error: %s\n", huff_error_message(r));
+        return 1;
+    }
+
+    if (compressing) {
+        printf("Compressed %llu bytes -> %llu bytes", stats.input_bytes, stats.output_bytes);
+        if (stats.input_bytes > 0)
+            printf(" (%.1f%% of original)",
+                   100.0 * (double)stats.output_bytes / (double)stats.input_bytes);
+        printf("\n");
+    } else {
+        printf("Decompressed %llu bytes -> %llu bytes\n", stats.input_bytes, stats.output_bytes);
+    }
+    return 0;
 }
